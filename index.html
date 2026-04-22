@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grid Color Extractor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1612;
+    --paper: #f5f0e8;
+    --paper2: #ede7d9;
+    --accent: #c4411c;
+    --accent2: #2a5c3f;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* HEADER */
+  header {
+    grid-column: 1 / -1;
+    padding: 20px 32px;
+    border-bottom: 1.5px solid var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 24px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  header h1 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+  }
+
+  header h1 em {
+    font-style: italic;
+    color: #c4a882;
+  }
+
+  header .subtitle {
+    font-size: 11px;
+    opacity: 0.5;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  header .actions {
+    margin-left: auto;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  /* SIDEBAR */
+  aside {
+    border-right: 1.5px solid var(--ink);
+    display: flex;
+    flex-direction: column;
+    background: var(--paper2);
+    overflow-y: auto;
+  }
+
+  .panel {
+    padding: 20px 24px;
+    border-bottom: 1px solid rgba(26,22,18,0.15);
+  }
+
+  .panel-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.45;
+    margin-bottom: 14px;
+  }
+
+  /* DROP ZONE */
+  #drop-zone {
+    border: 2px dashed rgba(26,22,18,0.25);
+    border-radius: 4px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  #drop-zone:hover, #drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(196,65,28,0.04);
+  }
+
+  #drop-zone input { display: none; }
+
+  #drop-zone .drop-icon {
+    font-size: 28px;
+    margin-bottom: 10px;
+    opacity: 0.4;
+  }
+
+  #drop-zone p {
+    font-size: 12px;
+    opacity: 0.6;
+    line-height: 1.6;
+  }
+
+  #drop-zone .browse {
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* CONTROLS */
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .control-row label {
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
+  .control-row .val {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 48px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    margin-bottom: 4px;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    opacity: 0.7;
+    cursor: pointer;
+  }
+
+  input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+
+  /* STATS */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--paper);
+    border: 1px solid rgba(26,22,18,0.12);
+    border-radius: 3px;
+    padding: 10px 12px;
+  }
+
+  .stat-card .num {
+    font-size: 18px;
+    font-weight: 500;
+    font-family: var(--serif);
+    line-height: 1;
+    margin-bottom: 3px;
+  }
+
+  .stat-card .lbl {
+    font-size: 10px;
+    opacity: 0.45;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* PALETTE */
+  #palette-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 3px;
+    border: 1px solid rgba(26,22,18,0.1);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.1s;
+    flex-shrink: 0;
+  }
+
+  .swatch:hover { transform: scale(1.15); z-index: 2; }
+
+  .swatch .tip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .swatch:hover .tip { display: block; }
+
+  /* EXPORT BUTTONS */
+  .btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    border: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.12s;
+  }
+
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn.primary:hover { background: #a83516; border-color: #a83516; }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn:disabled:hover { background: transparent; color: var(--ink); }
+
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* MAIN CANVAS AREA */
+  main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .canvas-toolbar {
+    padding: 10px 20px;
+    border-bottom: 1px solid rgba(26,22,18,0.15);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--paper);
+    font-size: 11px;
+    opacity: 0.6;
+  }
+
+  .canvas-toolbar span { display: flex; align-items: center; gap: 5px; }
+
+  #canvas-wrap {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 24px;
+    position: relative;
+  }
+
+  #canvas-container {
+    position: relative;
+    display: inline-block;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+  }
+
+  #main-canvas { display: block; }
+
+  #overlay-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+  }
+
+  #hover-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    cursor: crosshair;
+  }
+
+  /* EMPTY STATE */
+  #empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    opacity: 0.35;
+    padding: 40px;
+    text-align: center;
+  }
+
+  #empty-state .big { font-size: 64px; line-height: 1; }
+  #empty-state p { font-size: 13px; line-height: 1.7; }
+
+  /* PIXEL INSPECTOR */
+  #inspector {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 18px;
+    border-radius: 4px;
+    font-size: 12px;
+    display: none;
+    gap: 14px;
+    align-items: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    z-index: 100;
+  }
+
+  #inspector.visible { display: flex; }
+
+  #inspector .color-dot {
+    width: 36px;
+    height: 36px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.2);
+    flex-shrink: 0;
+  }
+
+  #inspector .details { line-height: 1.8; }
+  #inspector .hex { font-size: 15px; font-weight: 500; font-family: var(--serif); }
+
+  /* TOAST */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: var(--accent2);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 3px;
+    font-size: 12px;
+    z-index: 200;
+    transition: transform 0.25s;
+    pointer-events: none;
+  }
+
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(26,22,18,0.2); border-radius: 3px; }
+
+  @media (max-width: 800px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; }
+    aside { border-right: none; border-bottom: 1.5px solid var(--ink); max-height: 60vh; }
+    main { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Grid Color <em>Extractor</em></h1>
+  <span class="subtitle">avg rgb per cell</span>
+  <div class="actions">
+    <button class="btn primary" id="btn-save-img" disabled>↓ Save PNG</button>
+  </div>
+</header>
+
+<aside>
+  <!-- DROP -->
+  <div class="panel">
+    <div class="panel-label">Image</div>
+    <div id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="drop-icon">⬚</div>
+      <p>Перетащи изображение<br>или <span class="browse">выбери файл</span></p>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="panel">
+    <div class="panel-label">Grid Settings</div>
+
+    <div class="control-row">
+      <label>Cell size</label>
+      <span class="val" id="val-size">32px</span>
+    </div>
+    <input type="range" id="ctrl-size" min="2" max="200" value="32" step="1">
+
+    <div style="margin-top: 14px">
+      <label class="toggle-row">
+        <input type="checkbox" id="ctrl-grid" checked>
+        Show grid lines
+      </label>
+    </div>
+
+
+  </div>
+
+  <!-- STATS -->
+  <div class="panel" id="stats-panel" style="display:none">
+    <div class="panel-label">Statistics</div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="num" id="stat-cols">—</div><div class="lbl">Columns</div></div>
+      <div class="stat-card"><div class="num" id="stat-rows">—</div><div class="lbl">Rows</div></div>
+      <div class="stat-card"><div class="num" id="stat-cells">—</div><div class="lbl">Cells</div></div>
+      <div class="stat-card"><div class="num" id="stat-size">—</div><div class="lbl">Cell px</div></div>
+    </div>
+  </div>
+
+  <!-- PALETTE -->
+  <div class="panel" id="palette-panel" style="display:none">
+    <div class="panel-label">Palette sample</div>
+    <div id="palette-wrap"></div>
+  </div>
+
+
+</aside>
+
+<main>
+  <div id="empty-state">
+    <div class="big">◫</div>
+    <p>Загрузи изображение слева<br>и настрой размер сетки</p>
+  </div>
+
+  <div id="canvas-wrap" style="display:none">
+    <div id="canvas-container">
+      <canvas id="main-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+      <canvas id="hover-canvas"></canvas>
+    </div>
+  </div>
+
+  <div class="canvas-toolbar" id="canvas-toolbar" style="display:none">
+    <span>🖱 Наведи на пиксель для инспектора</span>
+    <span>⌨ Колёсико — прокрутка</span>
+    <span id="toolbar-info"></span>
+  </div>
+</main>
+
+<!-- INSPECTOR TOOLTIP -->
+<div id="inspector">
+  <div class="color-dot" id="inspector-dot"></div>
+  <div class="details">
+    <div class="hex" id="inspector-hex">#000000</div>
+    <div id="inspector-rgb">rgb(0,0,0)</div>
+    <div id="inspector-pos">col 0, row 0</div>
+  </div>
+</div>
+
+<div id="toast">Скопировано!</div>
+
+<script>
+let img = null, cellSize = 32, cells = [], showGrid = true;
+let cols = 0, rows = 0;
+
+const mainCanvas = document.getElementById('main-canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const hoverCanvas = document.getElementById('hover-canvas');
+const ctx = mainCanvas.getContext('2d');
+const octx = overlayCanvas.getContext('2d');
+const hctx = hoverCanvas.getContext('2d');
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const ctrlSize = document.getElementById('ctrl-size');
+const valSize = document.getElementById('val-size');
+const ctrlGrid = document.getElementById('ctrl-grid');
+const emptyState = document.getElementById('empty-state');
+const canvasWrap = document.getElementById('canvas-wrap');
+const canvasToolbar = document.getElementById('canvas-toolbar');
+const inspector = document.getElementById('inspector');
+
+// FILE LOADING
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.querySelector('.browse').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+fileInput.addEventListener('change', e => e.target.files[0] && loadFile(e.target.files[0]));
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]);
+});
+
+document.body.addEventListener('dragover', e => e.preventDefault());
+document.body.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+});
+
+function loadFile(file) {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.onload = () => { img = image; URL.revokeObjectURL(url); setupAndRender(); };
+  image.src = url;
+}
+
+// CONTROLS
+ctrlSize.addEventListener('input', () => {
+  cellSize = +ctrlSize.value;
+  valSize.textContent = cellSize + 'px';
+  if (img) render();
+});
+ctrlGrid.addEventListener('change', () => { showGrid = ctrlGrid.checked; if (img) drawOverlay(); });
+
+function setupAndRender() {
+  const maxW = Math.min(window.innerWidth - 400, 1400);
+  const scale = img.width > maxW ? maxW / img.width : 1;
+  const W = Math.round(img.width * scale);
+  const H = Math.round(img.height * scale);
+  [mainCanvas, overlayCanvas, hoverCanvas].forEach(c => { c.width = W; c.height = H; });
+  emptyState.style.display = 'none';
+  canvasWrap.style.display = 'flex';
+  canvasToolbar.style.display = 'flex';
+  render();
+}
+
+function render() {
+  // Always reconstruct: fill each cell with its average color
+  ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+  // Sample pixels from a temp canvas at display size
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = mainCanvas.width; tempCanvas.height = mainCanvas.height;
+  const tc = tempCanvas.getContext('2d');
+  tc.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+  const imgData = tc.getImageData(0, 0, mainCanvas.width, mainCanvas.height);
+
+  cells = [];
+  cols = Math.ceil(mainCanvas.width / cellSize);
+  rows = Math.ceil(mainCanvas.height / cellSize);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x0 = c * cellSize, y0 = r * cellSize;
+      const x1 = Math.min(x0 + cellSize, mainCanvas.width);
+      const y1 = Math.min(y0 + cellSize, mainCanvas.height);
+      let R = 0, G = 0, B = 0, n = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * mainCanvas.width + x) * 4;
+          R += imgData.data[i]; G += imgData.data[i+1]; B += imgData.data[i+2]; n++;
+        }
+      }
+      const r_ = Math.round(R/n), g_ = Math.round(G/n), b_ = Math.round(B/n);
+      cells.push({ col: c, row: r, r: r_, g: g_, b: b_, hex: toHex(r_, g_, b_), x: x0, y: y0, w: x1-x0, h: y1-y0 });
+
+      ctx.fillStyle = `rgb(${r_},${g_},${b_})`;
+      ctx.fillRect(x0, y0, x1-x0, y1-y0);
+    }
+  }
+
+  drawOverlay();
+  updateUI();
+}
+
+function drawOverlay() {
+  octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  if (!showGrid) return;
+  octx.strokeStyle = 'rgba(255,255,255,0.18)';
+  octx.lineWidth = 0.5;
+  for (let c = 0; c <= cols; c++) {
+    const x = Math.min(c * cellSize, mainCanvas.width);
+    octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, mainCanvas.height); octx.stroke();
+  }
+  for (let r = 0; r <= rows; r++) {
+    const y = Math.min(r * cellSize, mainCanvas.height);
+    octx.beginPath(); octx.moveTo(0, y); octx.lineTo(mainCanvas.width, y); octx.stroke();
+  }
+}
+
+function updateUI() {
+  document.getElementById('stat-cols').textContent = cols;
+  document.getElementById('stat-rows').textContent = rows;
+  document.getElementById('stat-cells').textContent = (cols * rows).toLocaleString();
+  document.getElementById('stat-size').textContent = cellSize;
+  document.getElementById('stats-panel').style.display = 'block';
+  document.getElementById('palette-panel').style.display = 'block';
+  document.getElementById('btn-save-img').disabled = false;
+
+  // Sample palette
+  const seen = new Set(), sample = [];
+  for (const cell of cells) {
+    const key = `${Math.round(cell.r/20)}_${Math.round(cell.g/20)}_${Math.round(cell.b/20)}`;
+    if (!seen.has(key)) { seen.add(key); sample.push(cell); }
+    if (sample.length >= 40) break;
+  }
+  const pw = document.getElementById('palette-wrap');
+  pw.innerHTML = '';
+  sample.forEach(c => {
+    const s = document.createElement('div');
+    s.className = 'swatch';
+    s.style.background = `rgb(${c.r},${c.g},${c.b})`;
+    s.innerHTML = `<span class="tip">${c.hex}</span>`;
+    s.addEventListener('click', () => { navigator.clipboard.writeText(c.hex); toast('Скопировано ' + c.hex); });
+    pw.appendChild(s);
+  });
+}
+
+// HOVER INSPECTOR
+hoverCanvas.addEventListener('mousemove', e => {
+  const rect = hoverCanvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const c = Math.floor(x / cellSize);
+  const r = Math.floor(y / cellSize);
+  const cell = cells.find(cl => cl.col === c && cl.row === r);
+
+  hctx.clearRect(0, 0, hoverCanvas.width, hoverCanvas.height);
+
+  if (cell) {
+    hctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    hctx.lineWidth = 2;
+    hctx.strokeRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
+
+    inspector.classList.add('visible');
+    document.getElementById('inspector-dot').style.background = cell.hex;
+    document.getElementById('inspector-hex').textContent = cell.hex;
+    document.getElementById('inspector-rgb').textContent = `rgb(${cell.r}, ${cell.g}, ${cell.b})`;
+    document.getElementById('inspector-pos').textContent = `col ${cell.col}, row ${cell.row}`;
+  } else {
+    inspector.classList.remove('visible');
+  }
+});
+
+hoverCanvas.addEventListener('mouseleave', () => {
+  hctx.clearRect(0, 0, hoverCanvas.width, hoverCanvas.height);
+  inspector.classList.remove('visible');
+});
+
+hoverCanvas.addEventListener('click', e => {
+  const rect = hoverCanvas.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / cellSize);
+  const r = Math.floor((e.clientY - rect.top) / cellSize);
+  const cell = cells.find(cl => cl.col === c && cl.row === r);
+  if (cell) { navigator.clipboard.writeText(cell.hex); toast('Скопировано ' + cell.hex); }
+});
+
+// SAVE PNG — render at full original resolution
+document.getElementById('btn-save-img').addEventListener('click', saveImg);
+
+function saveImg() {
+  // Build full-res canvas using original image dimensions
+  const W = img.width, H = img.height;
+  const scaleX = W / mainCanvas.width;
+  const scaleY = H / mainCanvas.height;
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = W; outCanvas.height = H;
+  const octxOut = outCanvas.getContext('2d');
+
+  cells.forEach(cell => {
+    const x = Math.round(cell.x * scaleX);
+    const y = Math.round(cell.y * scaleY);
+    const w = Math.round(cell.w * scaleX);
+    const h = Math.round(cell.h * scaleY);
+    octxOut.fillStyle = `rgb(${cell.r},${cell.g},${cell.b})`;
+    octxOut.fillRect(x, y, w, h);
+  });
+
+  const a = document.createElement('a');
+  a.href = outCanvas.toDataURL('image/png');
+  a.download = 'avg-colors.png';
+  a.click();
+}
+
+function toHex(r, g, b) {
+  return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+</script>
+</body>
+</html>
